@@ -1,6 +1,6 @@
 # Visualizing the Collatz conjecture
 
-![Collatz conjecture paths](collatz-1mln-16x9.png)
+[![Collatz conjecture paths](collatz-1mln-16x9.png)](collatz-1mln-16x9.png?raw=true)
 
 The [Collatz conjecture](https://en.wikipedia.org/wiki/Collatz_conjecture) says that every positive integer eventually reaches 1 if you keep halving it when it is even, and tripling it and adding 1 when it is odd. The figure shows these paths for all starting numbers below 1 million, joined into a tree with the root at 1.
 
