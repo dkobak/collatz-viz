@@ -1,0 +1,5 @@
+# font downloaded by collatz.py on the first run
+*.ttf
+
+.venv/
+__pycache__/
