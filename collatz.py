@@ -21,9 +21,12 @@ from matplotlib.textpath import TextPath
 logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)
 
 # ----------------------------------------------------------------------------- settings
-EVEN_DEG = 7.0     # left turn into an even node
-ODD_DEG = 11.5     # right turn into an odd node
-START_DEG = None   # heading of the root; None = rotate so the cloud runs horizontally
+# With ODD_DEG = EVEN_DEG * log2(3), the direction of a path depends only on the size of the
+# number it has reached: each doubling turns it left by EVEN_DEG (up to ~1 degree, due to the
+# +1 in 3n+1).
+EVEN_DEG = 6.0                      # left turn into an even node
+ODD_DEG = EVEN_DEG * math.log2(3)   # right turn into an odd node
+START_DEG = -60.0                   # direction of the root; makes the tree stand on its two arches
 
 # Source Serif 4 (Open Font License), downloaded from the Google Fonts repository on the
 # first run and kept next to this script. The URL is pinned to a commit so it stays valid.
@@ -49,6 +52,7 @@ def load_font():
 FONT = load_font()
 plt.rcParams["mathtext.fontset"] = "custom"
 plt.rcParams["mathtext.rm"] = FONT
+plt.rcParams["text.hinting"] = "none"  # same letter spacing in all formats
 
 N_MAX = 1_000_000  # all starting numbers below this number
 
@@ -59,29 +63,28 @@ N_MAX = 1_000_000  # all starting numbers below this number
 # heavily used ones stand out.
 #     width  = LW_MIN + (LW_MAX - LW_MIN) * g
 #     colour = magma(C_LIGHT * (1 - g))
-LW_MAX = 2.5            # LW_MIN is set for each page format below, as lw_min (relative to the tree, ~0.2 in both)
+LW_MIN, LW_MAX = 0.205, 2.5  # LW_MIN is 0.3 pt on A4; office printers turn thinner pale lines into dots
 C_LIGHT = 0.81          # palest colour; low enough for single paths to show on the background
 BACKGROUND = "#f6f0dc"
 
-# Page formats. Text and tree have the same size in both, up to "scale".
-#   figsize      page width and height in inches
+# Page layout, in inches from the bottom left corner of a DIN A page (landscape). Wider pages
+# have the same layout, with equal margins added on the left and on the right.
+WIDTH, HEIGHT = 8, 8 / math.sqrt(2)
+UNIT = 0.165                        # size of the tree: inches per data unit
+ROOT = (0.74, 2.42)                 # position of node 1
+TEXT_X = (0.64, 7.36)               # left edge of the title and right edge of the description
+TEXT_Y = 0.537                      # vertical centre of both text columns
+
+# Output files.
+#   width        page width in inches; the height is always HEIGHT
 #   scale        enlarges everything: page, tree, text, and line widths
-#   lw_min       width of the thinnest lines on the final page, in points; office printers
-#                turn pale lines much thinner than 0.3 pt into dots
 #   dpi          resolution; 16x9 is for social media (Bluesky: at most 4000 px and 2 000 000 bytes)
-#   ax_rect      area for the tree: left, bottom, width, height (figure coordinates, 0..1)
-#   text_x       left edge of the title and right edge of the description (0..1)
-#   text_y       vertical centre of both text columns (0..1)
 FORMATS = {
     # exact A4 size (297 mm wide), for printing: text is vector, only the tree is a bitmap
-    "collatz-1mln.pdf": dict(figsize=(8, 8 / math.sqrt(2)), scale=297 / 25.4 / 8, lw_min=0.3, dpi=600,
-                             ax_rect=[0.01, 0.19, 0.98, 0.80],
-                             text_x=(0.08, 0.92), text_y=0.105),
-    "collatz-1mln-16x9.png": dict(figsize=(9.6, 5.4), scale=1, lw_min=0.2, dpi=250,
-                                  ax_rect=[0.0917, 0.21, 0.8167, 0.75],
-                                  text_x=(0.13, 0.87), text_y=0.105),
+    "collatz-1mln.pdf": dict(width=WIDTH, scale=297 / 25.4 / WIDTH, dpi=600),
+    # 2400 x 1350 px
+    "collatz-1mln-16x9.png": dict(width=HEIGHT * 16 / 9, scale=1, dpi=1350 / HEIGHT),
 }
-XLIM = (-2.2, 47)                   # tree: data range, with room for the labels on the right
 URL_MARGIN = 0.1875                 # distance of the link from the right page edge, in inches (before scaling)
 LABEL_SIZE = 6.5                    # node labels: font size, in points
 LABEL_PITCH = 7.8                   # node labels: distance between baselines, in points
@@ -90,8 +93,8 @@ LINE_PITCH = 10                     # description: distance between baselines, i
 TITLE = "Collatz conjecture paths"
 URL = "github.com/dkobak/collatz-viz"
 SUBTITLE = "for all starting numbers below 1 million"
-DESCRIPTION = f"""Starting from the tree root, the path turns left by {EVEN_DEG:g}° to even nodes
-and right by {ODD_DEG:g}° to odd nodes. The length of each edge scales as 1 over
+DESCRIPTION = f"""Starting from the tree root, the path turns left by {EVEN_DEG:g}° to even nodes and
+right by {EVEN_DEG:g}°·log₂3 ≈ {ODD_DEG:.1f}° to odd nodes. The length of each edge scales as 1 over
 the logarithm of its node further from the root. The color and the thickness
 scale linearly with the squared logarithm of how often the edge was traversed."""
 
@@ -105,25 +108,24 @@ LABELS = [
     (130, "130", 0, -0.6, "center"),
     (9232, "9232", 0, -0.6, "center"),
     (94, "94", 0, -0.6, "center"),
-    (27, "27\nthe smallest number\nto climb over 1000", -0.27, -1.28, "left"),
+    (27, "27\nthe smallest number to climb over 1000", -0.27, -0.95, "left"),
     (2**19, r"2$^{19}$", -0.12, 0.5, "center"),
     # paths that stick out the most, left to right
     (842407, "842\u2009407", 0, 0.45, "center"),
-    (879975, "879\u2009975", 0.4, 0, "left"),
-    (886953, "886\u2009953", 0.4, 0, "left"),
-    (626331, "626\u2009331\nthe longest to stay\nabove its start", 0.4, 0, "left"),
-    (906175, "906\u2009175", 0, 0.45, "center"),
-    (837799, "837\u2009799\nthe longest path,\n524 steps", 0.4, 0, "left"),
-    (796095, "796\u2009095", 0.4, 0, "left"),
-    (910107, "910\u2009107", 0.4, 0, "left"),
-    (934299, "934\u2009299", 0.4, 0, "left"),
+    (879975, "879\u2009975", 0, 0.45, "center"),
+    (886953, "886\u2009953", 0, 0.45, "center"),
+    (626331, "626\u2009331\nthe longest to stay\nabove its start", -0.8, 0, "right"),
+    (837799, "837\u2009799\nthe longest path,\n524 steps", 0.35, 0.2, "left"),
+    (796095, "796\u2009095", 0.2, 0.45, "center"),
+    (910107, "910\u2009107", 0.35, 0, "left"),
+    (934299, "934\u2009299", 0.35, 0, "left"),
 ]
 
 # Labels of paths that end inside the dense core, placed outside it and connected to the
 # end of the path by a thin line: (number, text, label position, start of the line), in data
 # units. Their line colour would be invisible there, so they get a darker one.
 LEADER_LABELS = [
-    (704511, "704\u2009511\nthe highest climb,\nto 56\u2009991\u2009483\u2009520", (6.9, 15.2), (9.75, 14.1)),
+    (704511, "704\u2009511\nthe highest climb,\nto 56\u2009991\u2009483\u2009520", (7.0, 16.0), (10.0, 14.85)),
 ]
 LEADER_COLOR = plt.cm.magma(0.42)
 
@@ -194,13 +196,6 @@ def layout(tree, even_deg, odd_deg, start_deg=0.0):
     return x, y, angle
 
 
-def horizontal_start(tree, even_deg, odd_deg):
-    """Root heading that makes the line from the root to the ink centroid horizontal."""
-    x, y, _ = layout(tree, even_deg, odd_deg)
-    w = np.r_[0, 1 / np.log(np.asarray(tree["values"][1:], dtype=float))]  # edge lengths
-    return -math.degrees(math.atan2((w * y).sum(), (w * x).sum()))
-
-
 # ----------------------------------------------------------------------------- figure
 def add_label(ax, x, y, label, ha, color, scale):
     """Label vertically centred at (x, y). Lines are placed one by one, because the line
@@ -228,25 +223,24 @@ def add_page_text(fig, text_x, text_y, scale):
         prop = font_manager.FontProperties(family=FONT)
         return pt(TextPath((0, 0), "l", size=size, prop=prop).get_extents().y1)
 
-    def x_range(t):
-        box = t.get_window_extent(fig.canvas.get_renderer())
-        return box.transformed(fig.transFigure.inverted()).intervalx
+    def text_width(text, size):  # from the letter shapes, so that it is the same in all formats
+        prop = font_manager.FontProperties(family=FONT)
+        return TextPath((0, 0), text, size=size, prop=prop).get_extents().x1 * scale / 72 / fig.get_figwidth()
 
     title_size, subtitle_size, text_size = 19, 9.5, 7
     lines = DESCRIPTION.split("\n")
     height = letter_height(text_size) + pt(LINE_PITCH) * (len(lines) - 1)
     top, bottom = text_y + height / 2, text_y - height / 2
 
-    title = fig.text(text_x[0], top - letter_height(title_size), TITLE, family=FONT,
+    fig.text(text_x[0], top - letter_height(title_size), TITLE, family=FONT,
                      fontsize=title_size * scale, color=plt.cm.magma(0.19))
-    fig.text(x_range(title).mean(), bottom, SUBTITLE, family=FONT, fontsize=subtitle_size * scale,
+    fig.text(text_x[0] + text_width(TITLE, title_size) / 2, bottom, SUBTITLE, family=FONT, fontsize=subtitle_size * scale,
              ha="center", color=plt.cm.magma(0.47))
 
-    texts = [fig.text(0, bottom + pt(LINE_PITCH) * k, line, family=FONT, fontsize=text_size * scale,
-                      color=plt.cm.magma(0.65)) for k, line in enumerate(reversed(lines))]
-    left = text_x[1] - max(np.ptp(x_range(t)) for t in texts)
-    for t in texts:
-        t.set_x(left)
+    left = text_x[1] - max(text_width(line, text_size) for line in lines)
+    for k, line in enumerate(reversed(lines)):
+        fig.text(left, bottom + pt(LINE_PITCH) * k, line, family=FONT, fontsize=text_size * scale,
+                 color=plt.cm.magma(0.65))
 
     # vertical link along the right page edge, above the footer
     fig.text(1 - URL_MARGIN * scale / fig.get_figwidth(), top + pt(16), URL, family=FONT,
@@ -255,26 +249,26 @@ def add_page_text(fig, text_x, text_y, scale):
 
 def main():
     tree = build_tree(range(1, N_MAX))
-    start = horizontal_start(tree, EVEN_DEG, ODD_DEG) if START_DEG is None else START_DEG
-    x, y, _ = layout(tree, EVEN_DEG, ODD_DEG, start)
+    x, y, _ = layout(tree, EVEN_DEG, ODD_DEG, START_DEG)
     parent, index = tree["parent"], tree["index"]
 
     g = (np.log(tree["counts"]) / np.log(tree["counts"].max())) ** 2
     colors = plt.cm.magma(C_LIGHT * (1 - g))
+    widths = LW_MIN + (LW_MAX - LW_MIN) * g
 
     child = 1 + np.argsort(g[1:], kind="stable")  # light/thin edges first, heavy ones on top
     segs = np.stack([np.c_[x[parent[child]], y[parent[child]]], np.c_[x[child], y[child]]], axis=1)
 
     for fname, page in FORMATS.items():
-        scale, lw_min = page["scale"], page["lw_min"]
-        widths = lw_min + (LW_MAX * scale - lw_min) * g
-        fig = plt.figure(figsize=[size * scale for size in page["figsize"]])
-        ax = fig.add_axes(page["ax_rect"])
-        ax.add_collection(LineCollection(segs, linewidths=widths[child], colors=colors[child],
+        scale, width = page["scale"], page["width"]
+        margin = (width - WIDTH) / 2
+        fig = plt.figure(figsize=(width * scale, HEIGHT * scale))
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.add_collection(LineCollection(segs, linewidths=widths[child] * scale, colors=colors[child],
                                          capstyle="round", zorder=1, rasterized=True))
-        ax.autoscale_view()
-        ax.set_xlim(*XLIM)
-        ax.set_aspect("equal")
+        x0, y0 = ROOT[0] + margin, ROOT[1]
+        ax.set_xlim(-x0 / UNIT, (width - x0) / UNIT)
+        ax.set_ylim(-y0 / UNIT, (HEIGHT - y0) / UNIT)
         ax.axis("off")
 
         for num, s, dx, dy, ha in LABELS:
@@ -287,7 +281,7 @@ def main():
             ax.plot(x[i], y[i], "o", ms=1.8 * scale, mew=0, color=LEADER_COLOR, zorder=4)
             add_label(ax, tx, ty, s, "left", LEADER_COLOR, scale)
 
-        add_page_text(fig, page["text_x"], page["text_y"], scale)
+        add_page_text(fig, [(x_ + margin) / width for x_ in TEXT_X], TEXT_Y / HEIGHT, scale)
         fig.savefig(fname, dpi=page["dpi"], facecolor=BACKGROUND)
         plt.close(fig)
         print(f"{fname}: {N_MAX - 1:,} starts, {len(parent) - 1:,} edges")
