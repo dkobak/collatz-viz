@@ -12,7 +12,7 @@ With `uv` installed, run
 uv run collatz.py
 ```
 
-This takes under a minute and produces two images: `collatz-1mln.png` (DIN A landscape, 4800px wide) and `collatz-1mln-16x9.png` (16:9, 2400px wide). The first run downloads the [Source Serif 4](https://fonts.google.com/specimen/Source+Serif+4) font.
+This takes under a minute and produces two files: `collatz-1mln.pdf` (A4 landscape, paths rasterized to 600dpi) and `collatz-1mln-16x9.png` (16:9, 2400px wide). The first run downloads the [Source Serif 4](https://fonts.google.com/specimen/Source+Serif+4) font.
 
 ## Credits
 
